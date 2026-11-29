@@ -1,5 +1,5 @@
-FROM mcr.microsoft.com/vscode/devcontainers/base:0-buster
-FROM mcr.microsoft.com/vscode/devcontainers/base:0-buster
+FROM mcr.microsoft.com/vscode/devcontainers/base:1-buster
+FROM mcr.microsoft.com/vscode/devcontainers/base:1-buster
 
 ENV DENO_INSTALL=/deno
 RUN mkdir -p /deno \
