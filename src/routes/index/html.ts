@@ -2,7 +2,7 @@ import template from "../../flora.ts";
 import { WhenRender } from "../types.d.ts";
 import renderFooter from "../ui-components/footer.ts";
 
-export default function render({ bcd, features, browserList }: WhenRender): Response {
+export default function render({ bcd, features, browserList }: WhenRender): Promise<Response> {
 
 
   const { __meta } = bcd

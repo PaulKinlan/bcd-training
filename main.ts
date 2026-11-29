@@ -1,20 +1,22 @@
 import { join } from "https://deno.land/std@0.152.0/path/mod.ts";
 import { contentType } from "https://deno.land/std@0.152.0/media_types/mod.ts";
 
-// @deno-types="https://esm.sh/@mdn/browser-compat-data@5.6.35/types.d.ts"
+// @deno-types="./types/bcd-module.d.ts"
 import bcd from "https://esm.sh/@mdn/browser-compat-data@5.6.35";
 
 import index from "./src/routes/index.ts";
 import feature from "./src/routes/feature.ts";
 import sitemap from "./src/routes/sitemap.ts";
 
+import { CompatData } from "./src/types.d.ts";
 import { Route } from "./types/types.d.ts";
 // Init
 
-delete bcd.webextensions;
-delete bcd.webdriver;
-delete bcd.svg;
-delete bcd.mathml;
+const mutableBcd = bcd as Partial<CompatData>;
+delete mutableBcd.webextensions;
+delete mutableBcd.webdriver;
+delete mutableBcd.svg;
+delete mutableBcd.mathml;
 
 class StaticFileHandler {
   #basePath = "";
@@ -34,7 +36,7 @@ class StaticFileHandler {
       .then((data): Response =>
         new Response(data, {
           status: 200,
-          headers: { "content-type": contentType(extension) },
+          headers: { "content-type": contentType(extension) ?? "application/octet-stream" },
         })
       ) // Need to think about content tyoes.
       .catch((_): Response => new Response("Not found", { status: 404 }));
@@ -47,28 +49,26 @@ class StaticFileHandler {
   }
 }
 
-Deno.serve((req: Request) => {
-  const url = req.url;
+export function createHandler(data: CompatData): (req: Request) => Response | Promise<Response> {
   const staticFiles = new StaticFileHandler("static");
-  let response: Response | Promise<Response> = new Response("Not found", { status: 404 });
 
   const routes: Array<Route> = [
     [
       new URLPattern({ pathname: "/" }),
       (request) => {
-        return index(request, bcd);
+        return index(request, data);
       },
     ],
     [
       new URLPattern({ pathname: "/sitemap.xml" }),
       (request) => {
-        return sitemap(request, bcd);
+        return sitemap(request, data);
       }
     ],
     [
       new URLPattern({ pathname: "/feature" }),
       (request) => {
-        return feature(request, bcd);
+        return feature(request, data);
       }
     ],
     // Fall through.
@@ -78,14 +78,23 @@ Deno.serve((req: Request) => {
     ],
   ];
 
-  for (const [pattern, handler] of routes) {
-    const patternResult = pattern.exec(url);
-    if (patternResult != null) {
-      // Find the first matching route.
-      response = handler(req);
-      break;
-    }
-  }
+  return (req: Request) => {
+    const url = req.url;
+    let response: Response | Promise<Response> = new Response("Not found", { status: 404 });
 
-  return response;
-});
+    for (const [pattern, handler] of routes) {
+      const patternResult = pattern.exec(url);
+      if (patternResult != null) {
+        // Find the first matching route.
+        response = handler(req);
+        break;
+      }
+    }
+
+    return response;
+  };
+}
+
+if (import.meta.main) {
+  Deno.serve(createHandler(bcd));
+}

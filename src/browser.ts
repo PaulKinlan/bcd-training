@@ -12,22 +12,22 @@ export default class BrowsersHelper {
     return this.#browsers[browser].releases[version].release_date;
   };
 
-  getBrowserName = (browser: BrowserName) => {
+  getBrowserName = (browser: BrowserName): string => {
     return this.#browsers[browser].name;
   };
 
-  getBrowserIds = (): Set<string> => {
-    return new Set(Object.keys(this.#browsers));
+  getBrowserIds = (): Set<BrowserName> => {
+    return new Set(Object.keys(this.#browsers) as BrowserName[]);
   };
 
-  getBrowserNames = (selectedBrowsers: Set<BrowserName>) => {
+  getBrowserNames = (selectedBrowsers: Set<BrowserName>): string[] => {
     return [...selectedBrowsers.keys()].map((browser) =>
       this.#browsers[browser].name
     );
   };
 
-  getAllBrowserNames = () => {
-    return Object.keys(this.#browsers).map((browser) =>
+  getAllBrowserNames = (): string[] => {
+    return (Object.keys(this.#browsers) as BrowserName[]).map((browser) =>
       this.#browsers[browser].name
     );
   };

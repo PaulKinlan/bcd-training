@@ -1,5 +1,11 @@
-import BrowsersHelper from "./browser.ts";
-import { CompatStatement, Browsers, BrowserDate, BrowserName, Identifier, SupportStatement, CompatResult, SimpleSupportStatement, FeatureStats } from "./types.d.ts";
+import { BrowserState } from "./routes/types.d.ts";
+import { CompatStatement, Browsers, BrowserDate, BrowserName, Identifier, SupportStatement, CompatResult, SimpleSupportStatement, FeatureStats, ValidFeatures } from "./types.d.ts";
+
+const VALID_FEATURES: ReadonlySet<string> = new Set<ValidFeatures>(["api", "css", "html", "javascript"]);
+
+function isValidFeature(value: string | undefined): value is ValidFeatures {
+  return value !== undefined && VALID_FEATURES.has(value);
+}
 
 type Feature = [string, Identifier | CompatStatement, string | undefined]
 
@@ -59,7 +65,7 @@ const isFeatureRemoved = (featureSupport: CompatStatement["support"], browsers: 
       // Assume the value of "equal" and continue.
       version_removed = version_removed.replace("≤", "");
     }
-    if (version_removed == undefined || version_removed == null || version_removed == "preview" || version_removed == false) {
+    if (version_removed == undefined || version_removed == null || version_removed == "preview" || version_removed === false) {
       continue;
     }
 
@@ -77,8 +83,8 @@ const isFeatureRemoved = (featureSupport: CompatStatement["support"], browsers: 
       version_removed = Object.keys(browsers[browserKey].releases)[0];
     }
 
-    const dateRemovedInBrowser =
-      browsers[browserKey].releases[version_removed].release_date;
+    const release = browsers[browserKey].releases[version_removed];
+    const dateRemovedInBrowser = release?.release_date;
 
     if (dateRemovedInBrowser != undefined) {
       // Only add if there is a release date, this captures Betas (i.e, Safari)
@@ -97,11 +103,11 @@ const isFeatureRemoved = (featureSupport: CompatStatement["support"], browsers: 
 
   // Order the data so we can pick out the first and last.
   datesRemoved.sort(function (a, b) {
-    return a.added - b.added;
+    return a.added.getTime() - b.added.getTime();
   });
 
   const [first, last] = [datesRemoved[0], datesRemoved.at(-1)];
-  const age = Date.now() - first.added;
+  const age = Date.now() - first.added.getTime();
   const ageInDays = age / (1000 * 60 * 60 * 24);
 
   return {
@@ -171,8 +177,8 @@ const isFeatureStable = (featureSupport: CompatStatement["support"], browsers: B
       continue;
     }
 
-    const dateAddedInBrowser =
-      browsers[browserKey].releases[version_added].release_date;
+    const release = browsers[browserKey].releases[version_added];
+    const dateAddedInBrowser = release?.release_date;
 
     if (dateAddedInBrowser != undefined) {
       // Only add if there is a release date, this captures Betas (i.e, Safari)
@@ -192,11 +198,11 @@ const isFeatureStable = (featureSupport: CompatStatement["support"], browsers: B
 
   // Order the data so we can pick out the first and last.
   datesAdded.sort(function (a, b) {
-    return a.added - b.added;
+    return a.added.getTime() - b.added.getTime();
   });
 
   const [first, last] = [datesAdded[0], datesAdded.length > 1 ? datesAdded[datesAdded.length - 1] : null];
-  const age = (last?.added || Date.now()) - first.added;
+  const age = (last ? last.added.getTime() : Date.now()) - first.added.getTime();
   const ageInDays = age / (1000 * 60 * 60 * 24);
 
   return {
@@ -210,14 +216,14 @@ const isFeatureStable = (featureSupport: CompatStatement["support"], browsers: B
   }
 };
 
-const getFeatureSupport = (featureSupport: CompatStatement["support"], browsers: Browsers, mustBeIn: Set<BrowserName>): BrowserState[] => {
+const getFeatureSupport = (featureSupport: CompatStatement["support"], browsers: Browsers, _mustBeIn: Set<BrowserName>): BrowserState => {
   let support: SimpleSupportStatement;
-  let browserState: BrowserState = {};
+  const browserState: BrowserState = {};
 
   let browser: keyof Partial<Record<BrowserName, SupportStatement>>;
 
   for (browser in featureSupport) {
-    let supportStatement = featureSupport[browser];
+    const supportStatement = featureSupport[browser];
 
     if (supportStatement && "version_removed" in supportStatement === false && Array.isArray(supportStatement)) {
       support = supportStatement[0]; // Smash in the first answer for now because it is the most recent.
@@ -251,20 +257,17 @@ const getFeatureSupport = (featureSupport: CompatStatement["support"], browsers:
       continue;
     }
 
-    if (browserKey in browserState == false) {
-      browserState[browserKey] = {}
+    const entry = browserState[browserKey] ?? (browserState[browserKey] = {});
+    entry.name = browsers[browserKey].name;
+
+    if (typeof version_removed === "string" && version_removed in browsers[browserKey].releases) {
+      entry.version_removed = version_removed;
+      entry.date_removed = browsers[browserKey].releases[version_removed].release_date;
     }
 
-    browserState[browserKey].name = browsers[browserKey].name;
-
-    if (version_removed in browsers[browserKey].releases) {
-      browserState[browserKey].version_removed = version_removed;
-      browserState[browserKey].date_removed = browsers[browserKey].releases[version_removed].release_date;
-    }
-
-    if (version_added in browsers[browserKey].releases) {
-      browserState[browserKey].version_added = version_added;
-      browserState[browserKey].date_added = browsers[browserKey].releases[version_added].release_date;
+    if (typeof version_added === "string" && version_added in browsers[browserKey].releases) {
+      entry.version_added = version_added;
+      entry.date_added = browsers[browserKey].releases[version_added].release_date;
     }
   }
 
@@ -275,19 +278,20 @@ const getFeatureSupport = (featureSupport: CompatStatement["support"], browsers:
  Gets Features that are not in preview and if they are stable or not.
 */
 export const getFeatures = (browsers: Browsers, mustBeIn: Set<BrowserName>, data: Identifier | CompatStatement): CompatResult[] => {
-  const output = [];
+  const output: CompatResult[] = [];
   for (const [api, compat, root] of itterateFeatures(data)) {
-    if (typeof(compat) == "object" && "__compat" in compat) {
-      const status = compat.__compat?.status;
-      const mdn_url = compat.__compat?.mdn_url;
-      const spec_url = compat.__compat?.spec_url;
+    if (typeof(compat) == "object" && compat !== null && "__compat" in compat && compat.__compat) {
+      const status = compat.__compat.status;
+      const mdn_url = compat.__compat.mdn_url;
+      const spec_url = compat.__compat.spec_url;
+      const support = compat.__compat.support;
 
-      const stableStats = isFeatureStable(compat.__compat?.support, browsers, mustBeIn);
-      const removedStats = isFeatureRemoved(compat.__compat?.support, browsers, mustBeIn);
-      const all = getFeatureSupport(compat.__compat?.support, browsers, mustBeIn);
+      const stableStats = isFeatureStable(support, browsers, mustBeIn);
+      const removedStats = isFeatureRemoved(support, browsers, mustBeIn);
+      const all = getFeatureSupport(support, browsers, mustBeIn);
 
       const newLocal: CompatResult = {
-        category: root,
+        category: isValidFeature(root) ? root : undefined,
         status,
         mdn_url,
         spec_url,

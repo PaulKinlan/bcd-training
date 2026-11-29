@@ -1,7 +1,7 @@
 import template from "../../flora.ts";
 import { WhenRender } from "../types.d.ts";
 
-export default function render({ bcd, features }: WhenRender): Response {
+export default function render({ bcd, features }: WhenRender): Promise<Response> {
 
   const { __meta } = bcd;
 

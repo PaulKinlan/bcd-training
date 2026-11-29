@@ -1,6 +1,6 @@
 name: Deploy
 on:
-  schedule: 
+  schedule:
     - cron: "0 8 * * *"
   push:
     branches: main
@@ -18,12 +18,18 @@ jobs:
 
     steps:
       - name: Clone repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Deno
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+
+      - name: Type check
+        run: deno task check
+
+      - name: Run unit tests
+        run: deno task test
 
       - name: Upload to Deno Deploy
         uses: denoland/deployctl@v1

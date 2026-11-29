@@ -1,10 +1,11 @@
 {
   "tasks": {
-    "start": "deno run -A --watch=static/,src/,types/ main.ts"
+    "start": "deno run -A --watch=static/,src/,types/ main.ts",
+    "check": "deno check main.ts tests/bcd_test.ts",
+    "test": "deno test --allow-read"
   },
   "deploy": {
     "org": "paulkinlan-ea",
     "app": "bcd-training"
   }
 }
-
