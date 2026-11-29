@@ -1,13 +1,13 @@
 import BrowsersHelper from "../../browser.ts";
 import template from "../../flora.ts";
-import { CompatData, CompatResult } from "../../types.d.ts";
+import { BrowserName, CompatData, CompatResult, Identifier, SimpleSupportStatement, SupportBlock } from "../../types.d.ts";
 
 import renderNav from "../ui-components/nav.ts";
 import renderFooter from "../ui-components/footer.ts";
 
-type FeatureData = { features: CompatResult[]; bcd: CompatData; browserList: any; helper: BrowsersHelper, featureName: string | null }
+type FeatureData = { features: CompatResult[]; bcd: CompatData; browserList: string; helper: BrowsersHelper; featureName: string | null }
 
-export default function render({ bcd, featureName, helper }: FeatureData): Response {
+export default function render({ bcd, featureName, helper }: FeatureData): Response | Promise<Response> {
 
   const { __meta } = bcd;
 
@@ -15,9 +15,12 @@ export default function render({ bcd, featureName, helper }: FeatureData): Respo
     return new Response(`Feature ID is required`, { status: 400, headers: { 'content-type': 'text/plain' } });
   }
 
-  const feature = featureName.split(".").reduce((acc, key) => {
-    return acc?.[key]
-  }, bcd);
+  const feature = featureName.split(".").reduce<unknown>((acc, key) => {
+    if (acc && typeof acc === "object" && key in acc) {
+      return (acc as Record<string, unknown>)[key];
+    }
+    return undefined;
+  }, bcd) as Identifier | undefined;
 
   if (!feature || !feature.__compat) {
     return new Response(`Feature "${featureName}" not found`, { status: 404, headers: { 'content-type': 'text/plain' } });
@@ -49,12 +52,12 @@ export default function render({ bcd, featureName, helper }: FeatureData): Respo
     <p><a href="${mdn_url}">MDN URL</a></p>
 
     <h2>Status</h2>
-    <p>On the standards track: ${status.standard_track ? "Yes" : "No"}</p>
-    <p>Is Experimental: ${status.experimental ? "Yes" : "No"}</p>
-    <p>Is Deprecated: ${status.deprecated ? "Yes" : "No"}</p>
+    <p>On the standards track: ${status?.standard_track ? "Yes" : "No"}</p>
+    <p>Is Experimental: ${status?.experimental ? "Yes" : "No"}</p>
+    <p>Is Deprecated: ${status?.deprecated ? "Yes" : "No"}</p>
 
     <h2>Browser Support</h2>
-    ${Object.keys(support).map((browser) => template`
+    ${(Object.keys(support) as BrowserName[]).map((browser) => template`
     <p>
       ${renderVersionAdded(support, browser, helper)}
       ${renderVersionRemoved(support, browser, helper)}
@@ -66,43 +69,43 @@ export default function render({ bcd, featureName, helper }: FeatureData): Respo
     .then(data => new Response(data, { status: 200, headers: { 'content-type': 'text/html' } }));
 }
 
-function getSupportStatement(support: any, browser: string): any {
+function getSupportStatement(support: SupportBlock, browser: BrowserName): SimpleSupportStatement | undefined {
   const browserSupport = support[browser];
   // If support data is an array, use the first entry (most recent/current support)
   return Array.isArray(browserSupport) ? browserSupport[0] : browserSupport;
 }
 
-function renderNotes(support: any, browser: string): string {
+function renderNotes(support: SupportBlock, browser: BrowserName): string {
   const browserSupport = support[browser];
   const entries = Array.isArray(browserSupport) ? browserSupport : [browserSupport];
-  
+
   const notes: string[] = [];
   for (const entry of entries) {
     if (entry && entry.notes) {
       if (Array.isArray(entry.notes)) {
-        notes.push(...entry.notes.filter((n: unknown) => typeof n === 'string'));
+        notes.push(...entry.notes.filter((n: unknown): n is string => typeof n === 'string'));
       } else if (typeof entry.notes === 'string') {
         notes.push(entry.notes);
       }
     }
   }
-  
+
   if (notes.length === 0) {
     return "";
   }
-  
+
   return ` <em>Note: ${notes.join(' ')}</em>`;
 }
 
-function renderVersionRemoved(support: any, browser: string, helper: BrowsersHelper): any {
+function renderVersionRemoved(support: SupportBlock, browser: BrowserName, helper: BrowsersHelper): string {
   const supportStatement = getSupportStatement(support, browser);
-  if (!supportStatement || !("version_removed" in supportStatement)) {
+  if (!supportStatement || !("version_removed" in supportStatement) || typeof supportStatement.version_removed !== "string") {
     return "";
   }
   return `Removed from ${helper.getBrowserName(browser)} version ${supportStatement.version_removed} on ${helper.getBrowserReleaseDate(browser, supportStatement.version_removed)}`;
 }
 
-function renderVersionAdded(support: any, browser: string, helper: BrowsersHelper): any {
+function renderVersionAdded(support: SupportBlock, browser: BrowserName, helper: BrowsersHelper): string {
   const supportStatement = getSupportStatement(support, browser);
 
   if (!supportStatement || ("version_added" in supportStatement) == false) {

@@ -1,5 +1,5 @@
 {
-  "version": "2",
+  "version": "5",
   "remote": {
     "https://deno.land/std@0.152.0/_util/assert.ts": "e94f2eb37cebd7f199952e242c77654e43333c1ac4c5c700e929ea3aa5489f74",
     "https://deno.land/std@0.152.0/_util/os.ts": "3b4c6e27febd119d36a416d7a97bd3b0251b77c88942c8f16ee5953ea13e2e49",
@@ -27,6 +27,8 @@
     "https://deno.land/std@0.152.0/path/win32.ts": "bd7549042e37879c68ff2f8576a25950abbfca1d696d41d82c7bca0b7e6f452c",
     "https://esm.sh/@mdn/browser-compat-data@5.2.47": "34acaeeef6240bd32dcd08250a36df850e21503fc405edc2f95d574d866ff0f7",
     "https://esm.sh/@mdn/browser-compat-data@5.2.47/types.d.ts": "bd374ad9d56edb9edae0fdabaf46230167ea4835388672f9aee1297937538e03",
+    "https://esm.sh/@mdn/browser-compat-data@5.6.35": "fa39a0d702ecd9be3b412387af752df26fc6ac3e77fc7abd47b54adc53332511",
+    "https://esm.sh/@mdn/browser-compat-data@5.6.35/denonext/browser-compat-data.mjs": "966bbcf103b796de8d00c9862b0b77a9bc56781fee21abf5a85747c4e6c39d54",
     "https://esm.sh/v113/@mdn/browser-compat-data@5.2.47/deno/browser-compat-data.mjs": "854483b0c09c68d613875faa71032359feb74c617f19cf061941dc1ada9552a4"
   }
 }

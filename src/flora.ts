@@ -1,38 +1,31 @@
 const encoder = new TextEncoder();
 
-const pipeInto = async (from, controller) => {
+const pipeInto = async (
+  from: ReadableStream<Uint8Array>,
+  controller: ReadableStreamDefaultController<Uint8Array>,
+): Promise<void> => {
   const reader = from.getReader();
 
-  return reader.read().then(function process(result) {
+  return reader.read().then(function process(result): Promise<void> | void {
     if (result.done) {
       return;
     }
     const value = result.value;
-    const isTypedArray = (value instanceof Int8Array ||
-      value instanceof Int16Array ||
-      value instanceof Int32Array ||
-      value instanceof Uint8Array ||
-      value instanceof Uint8ClampedArray ||
-      value instanceof Uint16Array ||
-      value instanceof Uint32Array ||
-      value instanceof Float32Array ||
-      value instanceof Float64Array);
-    if (
-      (isTypedArray === false && !!result.value) ||
-      (isTypedArray && value.length > 0)
-    ) {
-      controller.enqueue(result.value);
+    if (value && value.byteLength > 0) {
+      controller.enqueue(value);
     }
     return reader.read().then(process);
   });
 };
 
-const enqueueItem = async (val, controller) => {
+const enqueueItem = async (
+  val: unknown,
+  controller: ReadableStreamDefaultController<Uint8Array>,
+): Promise<void> => {
   if (val instanceof ReadableStream) {
     await pipeInto(val, controller);
   } else if (val instanceof Promise) {
-    let newVal;
-    newVal = await val;
+    const newVal = await val;
 
     if (newVal instanceof ReadableStream) {
       await pipeInto(newVal, controller);
@@ -41,17 +34,20 @@ const enqueueItem = async (val, controller) => {
     }
   } else {
     if (Array.isArray(val)) {
-      for (let item of val) {
+      for (const item of val) {
         await enqueueItem(item, controller);
       }
-    } else if (!!val) {
-      controller.enqueue(encoder.encode(val));
+    } else if (val !== null && val !== undefined && val !== false && val !== "") {
+      controller.enqueue(encoder.encode(String(val)));
     }
   }
 };
 
-export default async (strings, ...values): ReadableStream => {
-  return new ReadableStream({
+export default function template(
+  strings: TemplateStringsArray,
+  ...values: unknown[]
+): Promise<ReadableStream<Uint8Array>> {
+  return Promise.resolve(new ReadableStream<Uint8Array>({
     start(controller) {
       async function push() {
         let i = 0;
@@ -68,5 +64,5 @@ export default async (strings, ...values): ReadableStream => {
 
       push();
     },
-  });
-};
+  }));
+}

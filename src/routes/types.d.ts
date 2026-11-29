@@ -1,22 +1,30 @@
 import BrowsersHelper from "../browser.ts";
-import { BrowserDate, BrowserName, Browsers, CompatData, CompatResult, SimpleSupportStatement, ValidFeatures } from "../types.d.ts";
+import { BrowserName, Browsers, CompatData, CompatResult, SimpleSupportStatement, ValidFeatures } from "../types.d.ts";
+
+export type { CompatData };
 
 export type FeatureConfig = { [K in ValidFeatures]: { name: string } };
 
-export type ResponseType = 'csv' | 'html'| 'rss';
+export type ResponseType = 'csv' | 'html' | 'rss' | 'xml';
 
-export type BrowserState = Partial<Record<BrowserName, SimpleSupportStatement & { date_added: BrowserDate; date_removed: BrowserDate, name: string }>>
+export type BrowserStateEntry = Partial<SimpleSupportStatement> & {
+  date_added?: string;
+  date_removed?: string;
+  name?: string;
+};
 
-type WhenRender = {
+export type BrowserState = Partial<Record<BrowserName, BrowserStateEntry>>;
+
+export type WhenRender = {
   bcd: CompatData,
   browsers: Browsers,
   helper: BrowsersHelper,
   browserList: string,
   selectedBrowsers: Set<BrowserName>,
-  selectedFeatures: Set<ValidFeatures>,
+  selectedFeatures: Set<ValidFeatures> | null,
   features: CompatResult[],
-  all: BrowserState,
+  all?: BrowserState,
   featureConfig: FeatureConfig,
   warnings: string[],
-  submitted: boolean
-}
+  submitted: boolean | null
+};

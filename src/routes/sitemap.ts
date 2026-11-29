@@ -1,16 +1,15 @@
-import { CompatData } from "../types.d.ts";
+import { CompatData, Identifier, ValidFeatures } from "../types.d.ts";
 import { getFeatures } from "../bcd.ts";
 import BrowsersHelper from "../browser.ts";
-import { parseResponse, parseSelectedBrowsers, parseSelectedFeatures } from "./_utils/request.ts";
 import { FeatureConfig, WhenRender } from "./types.d.ts";
 
 import xmlRender from './sitemap/xml.ts';
 
 const controllers = {
   'xml': xmlRender
-}
+};
 
-export default function render(request: Request, bcd: CompatData): Response {
+export default function render(_request: Request, bcd: CompatData): Promise<Response> {
 
   const { browsers } = bcd;
   const featureConfig: FeatureConfig = { 'api': { name: "DOM API" }, 'css': { name: "CSS" }, 'html': { name: "HTML" }, 'javascript': { name: "JS" } };
@@ -25,8 +24,10 @@ export default function render(request: Request, bcd: CompatData): Response {
   const formatter = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
   const browserList = formatter.format(helper.getAllBrowserNames());
 
-  const selectedFeatures = new Set(['api', 'css', 'javascript', 'html']);
-  const filteredData = Object.fromEntries(Object.entries(bcd).filter(([key]) => selectedFeatures.has(key)));
+  const selectedFeatures = new Set<ValidFeatures>(['api', 'css', 'javascript', 'html']);
+  const filteredData = Object.fromEntries(
+    Object.entries(bcd).filter(([key]) => selectedFeatures.has(key as ValidFeatures)),
+  ) as Identifier;
   const features = getFeatures(browsers, selectedBrowsers, filteredData);
 
   const data: WhenRender = {
